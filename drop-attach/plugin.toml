@@ -1,0 +1,7 @@
+schema = 1
+id = "drop-attach"
+name = "Drop Attach"
+version = "0.1.0"
+description = "Files dropped on a terminal's edge are pasted as full paths instead of opening in a split."
+window = "window.luau"
+styles = ["drop.css"]

@@ -1,0 +1,7 @@
+size 1280 800
+ready
+split right
+wait 500
+drag-pane 1 2 down
+wait 400
+shot pane-over

@@ -1,0 +1,8 @@
+{
+  "name": "tern-plugins",
+  "owner": { "name": "Sam Taghavi" },
+  "metadata": { "description": "The Claude Code half of the Tern plugins in this repository" },
+  "plugins": [
+    { "name": "tern-bridge", "source": "./tern-bridge", "description": "Attaches images dropped on Tern, and sends turns with Persian to Tern's Persian Reader" }
+  ]
+}

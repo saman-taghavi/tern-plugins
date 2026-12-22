@@ -1,0 +1,7 @@
+{
+  "name": "tern-bridge",
+  "version": "0.1.0",
+  "description": "Attaches images dropped on Tern, and sends turns with Persian to Tern's Persian Reader",
+  "author": { "name": "Sam Taghavi" },
+  "license": "MIT"
+}

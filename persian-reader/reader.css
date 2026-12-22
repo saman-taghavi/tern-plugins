@@ -1,0 +1,57 @@
+.sf-main[data-surface='plugin.persian-reader.reader'] {
+	[data-role='fa.page'] {
+		gap: 18px;
+		padding: 6px 8px 24px;
+	}
+	[data-role='fa.you'] {
+		padding: 10px 14px;
+		border-radius: 10px;
+		background: var(--fill-2);
+	}
+	[data-role='fa.rtl'] {
+		direction: rtl;
+		text-align: right;
+		line-height: 1.85;
+		.md :is(ul, ol) {
+			padding-left: 0;
+			padding-right: 1.4em;
+		}
+		.md li {
+			position: relative;
+			padding-left: 0;
+		}
+		.md ul > li {
+			list-style: none;
+		}
+		.md ul > li::before {
+			content: '•';
+			position: absolute;
+			top: 0;
+			right: -1em;
+			color: var(--accent);
+		}
+		.md ol {
+			list-style-position: inside;
+			padding-right: 0;
+		}
+		.md ol > li > .li-t {
+			display: inline;
+		}
+		.md ol > li > .li-t > .code {
+			width: 100%;
+			margin: 6px 0;
+		}
+		.md th {
+			text-align: right;
+		}
+		.md blockquote {
+			padding: 0 12px 0 0;
+			border-left: 0;
+			border-right: 2px solid var(--l3);
+		}
+		.md :is(.code, pre) {
+			direction: ltr;
+			text-align: left;
+		}
+	}
+}

@@ -1,0 +1,12 @@
+{
+ "parts": [
+  {
+   "you": true,
+   "text": "سلام، چرا برنامه با Node جدید اجرا نمی‌شود؟"
+  },
+  {
+   "you": false,
+   "text": "## تنظیمات ذخیره شد\n\nفایل `config.json` را عوض کردم و حالا برنامه با Node 24 اجرا می‌شود. نسخهٔ قبلی در ~/projects/demo/backup مانده است.\n\n- اول `/reload-plugins` را بزن\n- بعد برنامه را با **npm start** اجرا کن (حدود ۲ دقیقه)\n- Run the tests again.\n  - تست‌های سریع\n  - تست کامل با `npm test`\n\n1. بسته‌ها را نصب کن:\n   ```sh\n   npm install\n   ```\n2. صفحه را باز کن و ببین همه چیز درست نشان داده می‌شود یا نه.\n\n> نکته: بار اول کمی بیشتر طول می‌کشد.\n\n| فایل | وضعیت | خط |\n| --- | --- | --- |\n| تنظیمات | آماده | 42 |\n| راهنما | در حال نوشتن | 17 |\n\nThis paragraph is English and quotes the word سلام once, so it stays left to right.\n"
+  }
+ ]
+}

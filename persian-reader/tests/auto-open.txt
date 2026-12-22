@@ -1,0 +1,7 @@
+size 1400 1000
+ready
+run "P=$(eval echo ~$(id -un))/.cache/tern-persian/$TERN_WINDOW_PANE.json; cp tests/sample.json $P; tern open $P; sleep 1; echo pane $((40+2))"
+expect "pane 42"
+wait 800
+shot opened
+run "rm $P"

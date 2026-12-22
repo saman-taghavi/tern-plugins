@@ -1,0 +1,5 @@
+size 1280 800
+ready
+drop 640 770 file "tests/a b.png" hold
+wait 400
+shot file-over

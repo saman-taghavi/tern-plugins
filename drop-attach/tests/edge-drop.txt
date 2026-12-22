@@ -1,0 +1,8 @@
+size 1280 800
+ready
+run "cat -v"
+wait 500
+drop 640 770 file "tests/a b.png"
+wait 700
+expect "a\\ b.png"
+shot edge-drop

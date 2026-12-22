@@ -1,0 +1,4 @@
+/* No "Open below" zone while a file is dragged over; it still shows while a pane is moved. */
+html:not(.tn-dragging) .tn-drop {
+  display: none;
+}

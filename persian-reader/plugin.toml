@@ -1,0 +1,13 @@
+schema = 1
+id = "persian-reader"
+name = "Persian Reader"
+version = "0.1.0"
+description = "Shows a Claude Code turn that contains Persian right to left, in a pane beside the chat."
+host = "host.luau"
+window = "window.luau"
+styles = ["reader.css"]
+
+[[blocks]]
+id = "reader"
+title = "Persian"
+palette = false
