@@ -4,8 +4,7 @@
 
 local HOME = tern.getenv("HOME") or ""
 local TERN = "/Applications/Tern.app/Contents/MacOS/tern"
-local RANK = { waiting = 1, idle = 2, busy = 3 }
-local WORD = { waiting = "needs you", idle = "idle", busy = "working", agy = "agy" }
+local RANK = { waiting = 1, busy = 2, idle = 3 }
 local TAIL = [[tail -c 400000 "$1"; echo; echo "SUBAGENTS $(find "${1%.jsonl}/subagents" -name '*.jsonl' -mmin -2 2>/dev/null | wc -l)"]]
 
 type Act = { icon: string, text: string }
@@ -24,7 +23,7 @@ type Info = {
 	subagents: number,
 	acts: { Act },
 }
-type Agent = { pane: number, name: string, status: string, detail: string, folder: string, since: number?, age: string, info: Info }
+type Agent = { pane: number, app: string, name: string, status: string, detail: string, folder: string, since: number?, age: string, info: Info }
 type Proc = { pane: number, program: string, command: string }
 
 -- One line, cut between characters.
@@ -110,6 +109,67 @@ local function digest(out: string): Info
 	return info
 end
 
+-- agy keeps a transcript per conversation; the process has that folder open.
+local AGY_TAIL = [[id=$(/usr/sbin/lsof -p "$1" -Fn 2>/dev/null | grep -o 'brain/[0-9a-f-]\{36\}' | head -1)
+f="$HOME/.gemini/antigravity-cli/$id/.system_generated/logs/transcript.jsonl"
+[ -n "$id" ] && [ -f "$f" ] && { grep '"type":"USER_INPUT"' "$f" | tail -n 1; tail -c 300000 "$f"; }]]
+
+local AGY_ICONS = {
+	run_command = "terminal",
+	view_file = "file",
+	write_to_file = "pen",
+	replace_file_content = "pen",
+	multi_replace_file_content = "pen",
+	grep_search = "search",
+	list_dir = "folder",
+	read_url_content = "globe",
+	search_web = "globe",
+	invoke_subagent = "users",
+	manage_subagents = "users",
+}
+
+-- agy stores each argument as JSON text.
+local function plain(value: any): string?
+	if type(value) ~= "string" then
+		return nil
+	end
+	local ok, decoded = pcall(tern.json.decode, value)
+	return if ok and type(decoded) == "string" then decoded else value
+end
+
+local function digest_agy(out: string, info: Info)
+	local lines = string.split(out, "\n")
+	for i = #lines, 1, -1 do
+		local ok, d = pcall(tern.json.decode, lines[i])
+		if not ok or type(d) ~= "table" then
+			continue
+		end
+		if d.type == "USER_INPUT" and not info.prompt then
+			local request = string.match(d.content or "", "<USER_REQUEST>%s*(.-)%s*</USER_REQUEST>")
+			info.prompt = short(request or d.content, 140)
+		elseif d.type == "PLANNER_RESPONSE" then
+			if d.model and not info.context then
+				info.model = d.model
+				info.context = (tonumber(d.input_tokens) or 0) + (tonumber(d.cache_read_tokens) or 0)
+			end
+			local calls = if type(d.tool_calls) == "table" then d.tool_calls else {}
+			for j = #calls, 1, -1 do
+				local args = calls[j].args or {}
+				if #info.acts < 3 then
+					local what = plain(args.toolSummary) or plain(args.toolAction) or calls[j].name
+					table.insert(info.acts, { icon = AGY_ICONS[calls[j].name] or "wrench", text = short(what, 90) })
+				end
+			end
+			if not info.reply and type(d.content) == "string" and d.content ~= "" then
+				info.reply = short(d.content, 180)
+			end
+		end
+		if info.prompt and info.reply and #info.acts >= 3 then
+			break
+		end
+	end
+end
+
 local function sessions(): { [number]: any }
 	local found = {}
 	for _, dir in tern.fs.list(HOME) do
@@ -170,7 +230,29 @@ local function age(since: number?): string
 	return if s < 60 then "now" elseif s < 3600 then `{s // 60}m` elseif s < 86400 then `{s // 3600}h` else `{s // 86400}d`
 end
 
-local function collect(claude: { [number]: any }, pids: { number }, titles: { [number]: string }): { Agent }
+-- agy writes no status file, but Tern knows what every pane is doing.
+local STATUS = { working = "busy", waiting_input = "waiting", idle = "idle" }
+local states: { [number]: { status: string, since: number? } } = {}
+local events: any = nil
+
+local function follow()
+	if events then
+		return
+	end
+	events = tern.process.spawn({ TERN, "events", "--filter", "status_changed" }, {
+		stdout = function(line)
+			local ev = tern.json.decode(line)
+			local old = states[ev.pane]
+			-- The first line for a pane says where it stands, not when it got there.
+			states[ev.pane] = { status = STATUS[ev.state] or "idle", since = if old then os.time() * 1000 else nil }
+		end,
+		exit = function()
+			events = nil
+		end,
+	})
+end
+
+local function collect(claude: { [number]: any }, pids: { number }, titles: { [number]: string }, cwds: { [number]: string }, agys: { [number]: string }): { Agent }
 	local by_pane: { [number]: Agent } = {}
 	for _, pid in pids do
 		local at, s = panes[pid], claude[pid]
@@ -179,6 +261,7 @@ local function collect(claude: { [number]: any }, pids: { number }, titles: { [n
 			if s then
 				by_pane[pane] = {
 					pane = pane,
+					app = "claude",
 					name = s.name or titles[pane],
 					status = s.status or "idle",
 					detail = s.waitingFor or "",
@@ -189,9 +272,13 @@ local function collect(claude: { [number]: any }, pids: { number }, titles: { [n
 				}
 			elseif at.program == "agy" and not by_pane[pane] then
 				local info: Info = { subagents = 0, acts = {} }
-				info.model = string.match(at.command, "%-%-model[ =](%S+)")
+				if agys[pid] then
+					digest_agy(agys[pid], info)
+				end
+				info.model = info.model or string.match(at.command, "%-%-model[ =](%S+)")
 				info.effort = string.match(at.command, "%-%-effort[ =](%S+)")
-				by_pane[pane] = { pane = pane, name = titles[pane], status = "agy", detail = "", folder = "", since = nil, age = "", info = info }
+				local state = states[pane] or { status = "agy", since = nil }
+				by_pane[pane] = { pane = pane, app = "agy", name = titles[pane], status = state.status, detail = "", folder = string.match(cwds[pane] or "", "[^/]+/?$") or "", since = state.since, age = age(state.since), info = info }
 			end
 		end
 	end
@@ -211,11 +298,12 @@ end
 
 local function gather(done: ({ Agent }) -> ())
 	tern.process.run({ TERN, "ls", "--json" }, function(ls)
-		local titles = {}
+		local titles, cwds = {}, {}
 		for _, session in tern.json.decode(ls.stdout).sessions do
 			for _, tab in session.tabs do
 				for _, block in tab.blocks do
 					titles[block.id] = tab.name or block.title
+					cwds[block.id] = block.cwd
 				end
 			end
 		end
@@ -228,22 +316,32 @@ local function gather(done: ({ Agent }) -> ())
 				table.insert(pids, tonumber(pid) :: number)
 			end
 			locate(pids, function()
-				-- Read the transcripts of the sessions that are in a pane, one after another.
-				local queue = {}
-				for pid, s in claude do
+				-- Read the transcripts of the agents that are in a pane, one after another.
+				local queue, agys = {}, {}
+				for pid, session in claude do
 					if panes[pid] then
-						table.insert(queue, s)
+						table.insert(queue, { argv = { "/bin/sh", "-c", TAIL, "sh", session.transcript }, take = function(out)
+							session.info = digest(out)
+						end })
+					end
+				end
+				for _, pid in pids do
+					local at = panes[pid]
+					if at and at.program == "agy" and not claude[pid] then
+						table.insert(queue, { argv = { "/bin/sh", "-c", AGY_TAIL, "sh", string.format("%d", pid) }, take = function(out)
+							agys[pid] = out
+						end })
 					end
 				end
 				local function read(i: number)
-					local s = queue[i]
-					if s then
-						tern.process.run({ "/bin/sh", "-c", TAIL, "sh", s.transcript }, function(r)
-							s.info = digest(r.stdout)
+					local job = queue[i]
+					if job then
+						tern.process.run(job.argv, function(r)
+							job.take(r.stdout)
 							read(i + 1)
 						end)
 					else
-						done(collect(claude, pids, titles))
+						done(collect(claude, pids, titles, cwds, agys))
 					end
 				end
 				read(1)
@@ -257,6 +355,7 @@ tern.on("message", function(ev)
 		tern.process.run({ TERN, "focus", string.format("%d", ev.data.focus) }, function() end)
 		return true
 	end
+	follow()
 	gather(function(agents)
 		ev:reply(tern.json.array(agents))
 	end)

@@ -2,6 +2,7 @@
 -- ⌥ twice (or ⌥⌘A) floats the Agents panel over the window, or closes it. It belongs to no tab.
 
 local ID = "agents"
+local seen = ""
 local shown, timer, agents, at, loaded, last_alt = false, nil :: any, {} :: { any }, 1, false, 0
 
 local function model()
@@ -21,7 +22,12 @@ local function poll(cx)
 		if shown and not err then
 			agents, loaded = list, true
 			at = math.clamp(at, 1, math.max(#agents, 1))
-			tern.ui.update(ID, model())
+			-- Redraw only on a change, so hover and scroll stay put.
+			local now = tern.json.encode(tern.json.array(agents))
+			if now ~= seen then
+				seen = now
+				tern.ui.update(ID, model())
+			end
 		end
 	end)
 	timer = tern.timer(2000, function(next_cx)
@@ -79,7 +85,7 @@ tern.command({
 			close()
 			return
 		end
-		shown, last_alt = true, 0
+		shown, last_alt, seen = true, 0, ""
 		tern.ui.mount(ID, {
 			slot = "overlay.modal",
 			model = model(),
