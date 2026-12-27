@@ -1,0 +1,11 @@
+schema = 1
+id = "agents-pane"
+name = "Agents Pane"
+version = "0.2.0"
+description = "A floating panel of your Claude Code and agy agents, the ones waiting for you first."
+host = "host.luau"
+window = "window.luau"
+
+[ui.main]
+entry = "ui.luau"
+styles = ["agents.css"]
